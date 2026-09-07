@@ -17,6 +17,47 @@ Use the **Admin** pane's **Export** (all data to JSON) on the 0.6 install and
 its **Import** on the 0.7 one to carry contents over. Note that import
 re-authors everything as the importing agent.
 
+## Trust model of the 0.2.x line: the DNA enforces no rules
+
+`farmhack_integrity` — FarmHack's own integrity zome — **validates nothing**. Every
+reachable arm of its `validate` callback returns `Valid`, so the DHT accepts anything the
+coordinator can author. Concretely, on this line:
+
+- **Any group member may update or delete any tool, note or proxy agent.** `update_tool`,
+  `delete_tool`, `update_note`, `delete_note`, `update_proxy_agent` and
+  `delete_proxy_agent` are unguarded coordinator externs — nothing in
+  `dnas/farmhack/zomes/coordinator/farmhack/src/` compares the caller's key to the
+  record's author, and no validator does either. There is no "only the author may edit
+  this" rule anywhere in the DNA.
+- **Any group member may unlist anything.** `delete_relations` deletes whatever link
+  hashes it is handed, and the `OpLink::DeleteLink` arm returns `Valid` for all six link
+  types — including the `AllTools` and `AllProxyAgents` collection links. Deleting those
+  removes a tool or a proxy agent from everyone's list.
+- **The two rules the scaffold did write are dead.**
+  `validate_delete_link_proxy_agent_updates` ("ProxyAgentUpdates links cannot be deleted")
+  and `validate_delete_link_all_proxy_agents` ("AllProxyAgents links cannot be deleted")
+  in `dnas/farmhack/zomes/integrity/farmhack/src/proxy_agent.rs` hold the zome's only two
+  `Invalid` returns, and `lib.rs` never calls either function. They read as protections
+  and enforce nothing.
+- **A `ProxyAgent` is a stand-in identity for a person who is not on the network**, and
+  nothing stops any member from editing or removing someone else's proxy identity.
+- **Import re-authors everything.** The Admin pane's Import writes every imported tool,
+  note, proxy agent and relation through the ordinary `create_*` externs, so the importing
+  agent becomes the author of the whole dataset. A single member can bulk-write all of it
+  under their own key.
+
+None of this is new in 0.7 and none of it is a regression — FarmHack has shipped this way
+since 0.1.0, and adding rules now would change DHT-visible behaviour on a line that is
+about to be frozen. It is recorded here because it is the actual trust boundary of the
+`0.2.x` line: **every group member is fully trusted with every record.** Share a FarmHack
+group accordingly.
+
+**Real validation requires a new DNA line.** Validation rules live in the integrity zome,
+so adding one (for example "only the author may update a tool") changes the wasm, changes
+the DNA hash, and therefore starts a new network — it cannot be shipped as a coordinator
+or UI update on `0.2.x`. Doing it means bumping `dnaVersion`, cutting a new canonical
+happ, and moving groups across, exactly as the 0.6 → 0.7 move did.
+
 ## Why the happ is frozen (never rebuilt)
 
 The zome wasm embeds the builder's absolute paths (`~/.cargo/...` and source
