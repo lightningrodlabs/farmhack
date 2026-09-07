@@ -39,7 +39,7 @@
   $: tags = tool ? toolTags(tool) : [];
   $: noteHashes = tool ? toolNotes(tool) : [];
   $: authors = tool ? toolAuthors(tool) : [];
-  $: createdAt = tool ? new Date(tool.record.action.timestamp) : null;
+  $: createdAt = tool ? new Date(tool.record.action.header.timestamp) : null;
   $: docsFiles = tool ? toolFiles(tool, "docs") : [];
   $: manualFiles = tool ? toolFiles(tool, "manual") : [];
   $: skillsFiles = tool ? toolFiles(tool, "skills") : [];

@@ -73,8 +73,6 @@
             switch (weClient.renderInfo.view.type) {
               case "main":
                 break;
-              case "block":
-                throw new Error("Unknown applet-view block type:" + weClient.renderInfo.view.block);
               case "asset":
                 if (!weClient.renderInfo.view.recordInfo) {
                   throw new Error("FarmHack does not implement asset views pointing to DNAs instead of Records.");

@@ -11,7 +11,6 @@ let store: FarmHackStore | undefined
 
 export const appletServices: AppletServices = {
     creatables: {},
-    blockTypes: {},
     getAssetInfo: async (
       appletClient: AppClient,
       wal: WAL,

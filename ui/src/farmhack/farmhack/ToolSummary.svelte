@@ -9,7 +9,7 @@
 
   $: entry = tool.record.entry;
   $: authors = toolAuthors(tool);
-  $: createdAt = new Date(tool.record.action.timestamp);
+  $: createdAt = new Date(tool.record.action.header.timestamp);
 </script>
 
 <div class="card" on:click={() => store.openToolDetail(tool.original_hash)} on:keypress={() => {}}>
