@@ -32,9 +32,9 @@
     "release:webhapp": "APP_VER=$(node -p \"require('./ui/package.json').version\") && git tag v$APP_VER && git push origin v$APP_VER"
   },
   "devDependencies": {
-    "@holochain/hc-spin": "^0.700.0",
+    "@holochain/hc-spin": "^0.700.1-rc.0",
     "@tauri-apps/cli": "^2.0.0-beta.20",
-    "@theweave/cli": "0.16.0-dev.5",
+    "@theweave/cli": "^0.16.0-rc.2",
     "bestzip": "^2.2.0",
     "concurrently": "^8.2.2",
     "concurrently-repeat": "^0.0.1",
@@ -54,6 +54,6 @@
     "@tauri-apps/plugin-os": "^2.0.0-beta.7"
   },
   "overrides": {
-    "@holochain/client": "^0.21.0"
+    "@holochain/client": "^0.21.1"
   }
 }
