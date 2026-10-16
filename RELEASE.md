@@ -17,7 +17,15 @@ Use the **Admin** pane's **Export** (all data to JSON) on the 0.6 install and
 its **Import** on the 0.7 one to carry contents over. Note that import
 re-authors everything as the importing agent.
 
-## Trust model of the 0.2.x line: the DNA enforces no rules
+DNA version 0.3.0 (Holochain 0.7.1, profiles 0.702.0, file-storage 0.701.0) is
+again a new network. Holochain 0.7.1 changed the capability-grant format, and
+0.7.0 and 0.7.1 conductors cannot gossip. This line cannot see data from the
+0.2.x line (`happ-v0.2.0`), so a group has to upgrade together. It needs Moss
+0.16.0-rc.1 or later. Use **Export** on the 0.2.x install and **Import** on the
+0.3.x one to carry contents over (import re-authors everything as the importing
+agent).
+
+## Trust model of the 0.2.x and 0.3.x lines: the DNA enforces no rules
 
 `farmhack_integrity` — FarmHack's own integrity zome — **validates nothing**. Every
 reachable arm of its `validate` callback returns `Valid`, so the DHT accepts anything the
@@ -49,13 +57,13 @@ coordinator can author. Concretely, on this line:
 None of this is new in 0.7 and none of it is a regression — FarmHack has shipped this way
 since 0.1.0, and adding rules now would change DHT-visible behaviour on a line that is
 about to be frozen. It is recorded here because it is the actual trust boundary of the
-`0.2.x` line: **every group member is fully trusted with every record.** Share a FarmHack
+`0.2.x` and `0.3.x` lines: **every group member is fully trusted with every record.** Share a FarmHack
 group accordingly.
 
 **Real validation requires a new DNA line.** Validation rules live in the integrity zome,
 so adding one (for example "only the author may update a tool") changes the wasm, changes
 the DNA hash, and therefore starts a new network — it cannot be shipped as a coordinator
-or UI update on `0.2.x`. Doing it means bumping `dnaVersion`, cutting a new canonical
+or UI update on `0.3.x`. Doing it means bumping `dnaVersion`, cutting a new canonical
 happ, and moving groups across, exactly as the 0.6 → 0.7 move did.
 
 ## Why the happ is frozen (never rebuilt)
@@ -103,8 +111,9 @@ the new sha into `.happ-sha256`.
 ## Each release: cut a webhapp
 
 1. Bump `version` in `ui/package.json` (must be higher than the installed
-   version for Moss to offer it as an upgrade). The 0.7 line starts at
-   `0.2.0` on curation versionBranch `0.2.x`; the 0.6 line was `0.1.x`.
+   version for Moss to offer it as an upgrade). The Holochain 0.7.1 line
+   starts at `0.3.0` on curation versionBranch `0.3.x`; `0.2.x` was the
+   Holochain 0.7.0 network and the 0.6 line was `0.1.x`.
 2. Commit, then:
 
    ```bash
