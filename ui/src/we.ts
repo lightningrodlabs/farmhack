@@ -1,13 +1,27 @@
-import type { AppletHash, AppletServices, AssetInfo, RecordInfo, WAL, WeaveServices } from '@theweave/api';
-import { type AppClient } from '@holochain/client';
-import { FarmHackStore } from './stores/farmhack-store';
-import { FarmHackClient } from './farmhack-client';
-import { ROLE_NAME } from './farmhack/farmhack/types';
-import { CloneManagerStore } from './stores/clone-manager-store';
+import type { AppletHash, AppletServices, AssetInfo, RecordInfo, SearchHit, SearchOptions, WAL, WeaveServices } from '@theweave/api';
+import { type AppClient, type Record as HcRecord } from '@holochain/client';
+import { EntryRecord } from '@holochain-open-dev/utils';
+import { ROLE_NAME, ZOME_NAME, type Tool } from './farmhack/farmhack/types';
+import { TOOL_ICON_SRC } from './moss-search';
+import { loadAndSearchTools } from './moss-search-load';
 
-const TOOL_ICON_SRC = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`
+/** The number of hits the legacy `search` (a Moss without `searchAssets`) returns. */
+const LEGACY_SEARCH_LIMIT = 50;
 
-let store: FarmHackStore | undefined
+async function toolTitle(appletClient: AppClient, wal: WAL): Promise<string | undefined> {
+  try {
+    const record = await appletClient.callZome({
+      role_name: ROLE_NAME,
+      zome_name: ZOME_NAME,
+      fn_name: 'get_tool',
+      payload: wal.hrl[1],
+    }) as HcRecord | undefined;
+    if (record) return new EntryRecord<Tool>(record).entry.title;
+  } catch (e) {
+    console.log("Error fetching tool", e);
+  }
+  return undefined;
+}
 
 export const appletServices: AppletServices = {
     creatables: {},
@@ -16,31 +30,11 @@ export const appletServices: AppletServices = {
       wal: WAL,
       recordInfo: RecordInfo
     ): Promise<AssetInfo | undefined> => {
-      if (!store) {
-        try {
-          const cloneManager = new CloneManagerStore(appletClient);
-          store = await cloneManager.activeStore.load();
-        } catch(e) {
-          console.log("Error creating store", e)
-        }
-      }
       if (recordInfo) {
         const entryType: string = recordInfo.entryType
 
         if (entryType == "tool") {
-          let name = "Tool"
-          if (store) {
-            const toolHash = wal.hrl[1]
-            try {
-              await store.fetchTools()
-              const tool = store.getTool(toolHash)
-              if (tool) {
-                name = tool.record.entry.title
-              }
-            } catch(e) {
-              console.log("Error fetching tool", e)
-            }
-          }
+          const name = (await toolTitle(appletClient, wal)) || "Tool";
           return {
             icon_src: TOOL_ICON_SRC,
             name,
@@ -52,12 +46,36 @@ export const appletServices: AppletServices = {
         throw new Error("Null WAL not supported, must supply a recordInfo")
       }
     },
+    // An older Moss calls only `search`: give it the WALs of the same hits.
     search: async (
       appletClient: AppClient,
-      appletHash: AppletHash,
-      weServices: WeaveServices,
+      _appletHash: AppletHash,
+      _weaveServices: WeaveServices,
       searchFilter: string
     ): Promise<Array<WAL>> => {
-        return []
+      try {
+        const hits = await loadAndSearchTools(appletClient, searchFilter, {
+          limit: LEGACY_SEARCH_LIMIT,
+          maxMatchesPerHit: 0,
+        });
+        return hits.map((hit) => hit.wal);
+      } catch (e) {
+        console.error('search failed', e);
+        return [];
+      }
+    },
+    searchAssets: async (
+      appletClient: AppClient,
+      _appletHash: AppletHash,
+      _weaveServices: WeaveServices,
+      searchFilter: string,
+      options: SearchOptions,
+    ): Promise<Array<SearchHit>> => {
+      try {
+        return await loadAndSearchTools(appletClient, searchFilter, options);
+      } catch (e) {
+        console.error('searchAssets failed', e);
+        return [];
+      }
     },
 };

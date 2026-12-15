@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount, setContext } from "svelte";
-  import { AdminWebsocket, AppWebsocket, type AppClient, type AppWebsocketConnectionOptions } from "@holochain/client";
+  import { AdminWebsocket, AppWebsocket, type ActionHash, type AppClient, type AppWebsocketConnectionOptions } from "@holochain/client";
   import { WeaveClient, initializeHotReload, isWeaveContext } from '@theweave/api';
   import { appletServices } from './we';
+  import { setMainStore } from './moss-search-load';
   import { CloneManagerStore } from "./stores/clone-manager-store";
   import { storeContext, cloneManagerStoreContext } from "./contexts";
   import { APP_ID, APP_VERSION, ROLE_NAME, DetailsType } from "./farmhack/farmhack/types";
@@ -29,6 +30,8 @@
   let connected = false;
   let error: string | undefined;
   let showCreateTool = false;
+  // In an asset view: the tool to show, from the WAL Moss opened.
+  let assetToolHash: ActionHash | undefined;
 
   $: store = cloneManagerStore?.activeStore;
   $: prof = $store ? $store.profilesStore.myProfile : undefined;
@@ -81,6 +84,7 @@
                     case ROLE_NAME:
                       switch (weClient.renderInfo.view.recordInfo.entryType) {
                         case "tool":
+                          assetToolHash = weClient.renderInfo.view.wal.hrl[1];
                           break;
                         default:
                           throw new Error("Unknown entry type:" + weClient.renderInfo.view.recordInfo.entryType);
@@ -106,7 +110,9 @@
       }
 
       cloneManagerStore = new CloneManagerStore(client, weClient);
-      await cloneManagerStore.activeStore.load();
+      const activeStore = await cloneManagerStore.activeStore.load();
+      setMainStore(activeStore);
+      if (assetToolHash) activeStore.openToolDetail(assetToolHash);
       connected = true;
     } catch (e) {
       console.error(e);
