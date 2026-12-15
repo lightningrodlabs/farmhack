@@ -37,8 +37,12 @@ function call<T>(client: AppClient, fn_name: string, payload: unknown): Promise<
   return client.callZome({ role_name: ROLE_NAME, zome_name: ZOME_NAME, fn_name, payload }) as Promise<T>;
 }
 
-/** The action timestamp (µs) of a record, for the 0.7 action shape and the older flat one. */
-function timestampOf(action: any): number | undefined {
+/**
+ * The action timestamp (µs) of a record, for the 0.7 action shape and the older flat one.
+ * Reads the raw action: `EntryRecord.action` has already converted the timestamp to ms.
+ */
+function timestampOf(record: EntryRecord<any>): number | undefined {
+  const action: any = record.record.signed_action.hashed.content;
   const ts = action?.header?.timestamp ?? action?.timestamp;
   return typeof ts === 'number' ? ts : undefined;
 }
@@ -75,7 +79,7 @@ async function loadComment(client: AppClient, hash: ActionHash): Promise<SearchC
   if (!record) return undefined;
   const note = record.entry;
   if (!note || note.trashed) return undefined;
-  return { text: String(note.text ?? ''), timestamp: timestampOf(record.action) };
+  return { text: String(note.text ?? ''), timestamp: timestampOf(record) };
 }
 
 async function toSearchTool(client: AppClient, info: Info<Tool>): Promise<SearchTool> {
@@ -100,7 +104,7 @@ async function toSearchTool(client: AppClient, info: Info<Tool>): Promise<Search
     authors: toolAuthors(info).map((a) => a.name),
     files,
     comments,
-    timestamp: timestampOf(info.record.action),
+    timestamp: timestampOf(info.record),
     trashed,
   };
 }
